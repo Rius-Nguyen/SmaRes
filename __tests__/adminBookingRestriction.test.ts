@@ -30,6 +30,7 @@ describe('Admin booking restrictions', () => {
     }
   });
 
+  // Kiểm thử hàm checkBookingAccess: chặn admin (403) và cho phép customer, staff, khách vãng lai
   it('checkBookingAccess blocks admin with 403 and permits customer, staff, and guests', () => {
     const adminToken = signAuthToken({
       userId: 'admin-1',
@@ -61,6 +62,7 @@ describe('Admin booking restrictions', () => {
     expect(guestResult.errorResponse).toBeUndefined();
   });
 
+  // Kiểm thử Proxy chuyển hướng admin từ /booking, /booking/diagram sang /403 và cho phép các vai trò khác
   it('proxy redirects admin away from /booking and /booking/diagram to /403 while allowing others', async () => {
     const adminToken = signAuthToken({
       userId: 'admin-1',
@@ -90,6 +92,7 @@ describe('Admin booking restrictions', () => {
     expect(guestRes.headers.get('location')).toBeNull();
   });
 
+  // Kiểm thử các API POST đặt bàn trả về 403 khi tài khoản admin gọi vào
   it('booking POST endpoints return 403 when invoked by admin', async () => {
     const adminToken = signAuthToken({
       userId: 'admin-1',

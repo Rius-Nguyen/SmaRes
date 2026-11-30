@@ -18,11 +18,13 @@ describe('Proxy RBAC protection for /admin routes (BR-OPS-03 & TK-188)', () => {
     }
   });
 
+  // Kiểm thử cấu hình matcher của Proxy có bao gồm /admin và /admin/:path*
   it('includes /admin and /admin/:path* in matcher config', () => {
     expect(config.matcher).toContain('/admin');
     expect(config.matcher).toContain('/admin/:path*');
   });
 
+  // Kiểm thử chuyển hướng request chưa đăng nhập vào trang /admin/* về trang /login
   it('redirects unauthenticated requests on /admin, /admin/menu, and /admin/analytics to /login', async () => {
     for (const path of ['/admin', '/admin/menu', '/admin/analytics']) {
       const req = new NextRequest(`http://localhost:3000${path}`);
@@ -34,6 +36,7 @@ describe('Proxy RBAC protection for /admin routes (BR-OPS-03 & TK-188)', () => {
     }
   });
 
+  // Kiểm thử chuyển hướng người dùng không phải admin (customer, staff) sang trang /403
   it('redirects non-admin authenticated users (customer, staff) to /403', async () => {
     for (const role of ['customer', 'staff'] as const) {
       const token = signAuthToken({
@@ -56,6 +59,7 @@ describe('Proxy RBAC protection for /admin routes (BR-OPS-03 & TK-188)', () => {
     }
   });
 
+  // Kiểm thử cho phép tài khoản admin truy cập bình thường vào /admin, /admin/menu và /admin/analytics
   it('allows admin requests through /admin, /admin/menu, and /admin/analytics', async () => {
     const adminToken = signAuthToken({
       userId: 'admin-1',

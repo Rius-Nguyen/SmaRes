@@ -124,6 +124,7 @@ describe('Orders API server-side pricing, availability, SSE & RBAC', () => {
     }
   });
 
+  // Kiểm thử POST /api/orders tính lại giá từ MenuItem DB và bỏ qua giá/tổng tiền bị client giả mạo
   it('POST /api/orders recalculates prices strictly from MenuItem DB and ignores client-tampered prices & totals', async () => {
     mockMenuLookup({
       [PHO_ID]: {
@@ -214,6 +215,7 @@ describe('Orders API server-side pricing, availability, SSE & RBAC', () => {
     });
   });
 
+  // Kiểm thử POST /api/orders từ chối món đã hết hàng (400), không tạo đơn và không phát sự kiện SSE
   it('POST /api/orders rejects unavailable dishes (isAvailable === false) with 400 and skips Order.create & SSE', async () => {
     mockMenuLookup({
       [SOLDOUT_ID]: {
@@ -242,6 +244,7 @@ describe('Orders API server-side pricing, availability, SSE & RBAC', () => {
     expect(emitRealtimeEvent).not.toHaveBeenCalled();
   });
 
+  // Kiểm thử POST /api/orders trả về 404 khi món khách đặt không tồn tại trong DB
   it('POST /api/orders returns 404 when a requested menuItem does not exist', async () => {
     mockMenuLookup({});
 
@@ -258,8 +261,9 @@ describe('Orders API server-side pricing, availability, SSE & RBAC', () => {
     expect(mocks.orderCreate).not.toHaveBeenCalled();
   });
 
+  // Kiểm thử PATCH /api/orders kiểm tra quyền staff/admin (401/403) và cập nhật trạng thái đơn kèm SSE
   it('PATCH /api/orders enforces requireRole(["staff", "admin"]) returning 401/403 and updates status with SSE for staff and admin', async () => {
-    // 1. Unauthenticated -> 401
+    // 1. Chưa đăng nhập -> 401
     const unauthReq = new NextRequest('http://localhost/api/orders', {
       method: 'PATCH',
       body: JSON.stringify({ orderId: ORDER_ID, status: 'COOKING' }),
@@ -268,7 +272,7 @@ describe('Orders API server-side pricing, availability, SSE & RBAC', () => {
     expect(unauthRes.status).toBe(401);
     expect(requireRole).toHaveBeenCalledWith(unauthReq, ['staff', 'admin']);
 
-    // 2. Customer token -> 403 Forbidden
+    // 2. Token khách hàng (customer) -> 403 Forbidden
     const customerToken = signAuthToken({
       userId: 'cust-1',
       email: 'customer@smares.vn',
@@ -283,7 +287,7 @@ describe('Orders API server-side pricing, availability, SSE & RBAC', () => {
     expect(customerRes.status).toBe(403);
     expect(mocks.orderFindById).not.toHaveBeenCalled();
 
-    // 3. Staff token -> 200 and emits ORDER_STATUS_UPDATED SSE event
+    // 3. Token nhân viên (staff) -> 200 và phát sự kiện SSE ORDER_STATUS_UPDATED
     const save = vi.fn().mockResolvedValue(undefined);
     const existingOrder = {
       _id: ORDER_ID,
@@ -322,7 +326,7 @@ describe('Orders API server-side pricing, availability, SSE & RBAC', () => {
       status: 'COOKING',
     });
 
-    // 4. Admin token -> 200 COMPLETED, invalid status -> 400
+    // 4. Token quản trị (admin) -> 200 COMPLETED, trạng thái không hợp lệ -> 400
     const adminToken = signAuthToken({
       userId: 'admin-1',
       email: 'admin@smares.vn',
@@ -347,6 +351,7 @@ describe('Orders API server-side pricing, availability, SSE & RBAC', () => {
     expect(existingOrder.status).toBe('COMPLETED');
   });
 
+  // Kiểm thử POST /api/orders bắt buộc đặt trước ít nhất 5 giờ đối với món đặc biệt (isPreOrderOnly)
   it('POST /api/orders enforces >= 5h advance booking lead time for isPreOrderOnly dishes', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-11-22T07:00:00.000Z')); // 14:00 GMT+7
@@ -364,7 +369,7 @@ describe('Orders API server-side pricing, availability, SSE & RBAC', () => {
 
       const RESERVATION_ID = '6717a01a1e0011a100000301';
 
-      // 1. Booking 3 hours away (17:00) -> 400 SPECIAL_PREORDER_LEAD_TIME_TOO_SHORT
+      // 1. Đặt bàn trước 3 giờ (17:00) -> 400 SPECIAL_PREORDER_LEAD_TIME_TOO_SHORT
       mocks.reservationFindById.mockReturnValueOnce({
         select: vi.fn().mockReturnValue({
           lean: vi.fn().mockResolvedValue({ date: '2026-11-22', time: '17:00' }),
@@ -389,7 +394,7 @@ describe('Orders API server-side pricing, availability, SSE & RBAC', () => {
       expect(tooSoonBody.error).toBe('SPECIAL_PREORDER_LEAD_TIME_TOO_SHORT');
       expect(mocks.orderCreate).not.toHaveBeenCalled();
 
-      // 2. No reservation lead time at all -> 400
+      // 2. Không có thời gian đặt bàn trước -> 400
       const noBookingRes = await POST(
         new NextRequest('http://localhost/api/orders', {
           method: 'POST',
@@ -402,7 +407,7 @@ describe('Orders API server-side pricing, availability, SSE & RBAC', () => {
       expect(noBookingRes.status).toBe(400);
       expect(mocks.orderCreate).not.toHaveBeenCalled();
 
-      // 3. Booking >= 5 hours away (19:00) -> 201 Created
+      // 3. Đặt bàn trước >= 5 giờ (19:00) -> 201 Created
       mocks.reservationFindById.mockReturnValueOnce({
         select: vi.fn().mockReturnValue({
           lean: vi.fn().mockResolvedValue({ date: '2026-11-22', time: '19:00' }),

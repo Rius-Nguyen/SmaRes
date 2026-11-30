@@ -30,41 +30,44 @@ describe('VietQR NAPAS 247 Dynamic QR Generator & CRC-16/CCITT-FALSE', () => {
     }
   });
 
+  // Kiểm thử tính chính xác mã kiểm tra CRC-16/CCITT-FALSE cho chuỗi chuẩn '123456789'
   it('computes exact CRC-16/CCITT-FALSE check value for standard vector "123456789"', () => {
     expect(crc16CcittFalse('123456789')).toBe('29B1');
   });
 
+  // Kiểm thử định dạng đoạn EMVCo TLV với độ dài byte luôn đủ 2 chữ số (thêm 0 ở đầu nếu < 10)
   it('formats EMVCo TLV segments with 2-digit zero-padded byte length', () => {
     expect(formatEmvTlv('00', '01')).toBe('000201');
     expect(formatEmvTlv('53', '704')).toBe('5303704');
     expect(formatEmvTlv('08', 'RES5B0B29')).toBe('0809RES5B0B29');
   });
 
+  // Kiểm thử tạo payload VietQR động khớp từng byte với chuẩn img.vietqr.io kèm Tag 63 CRC
   it('builds a dynamic VietQR payload matching img.vietqr.io byte-for-byte with Tag 63 CRC', () => {
     const payload = buildVietQrPayload({
       amount: 100000,
       bookingCode: 'RES-5B0B29',
     });
 
-    // Exact byte-for-byte match against official img.vietqr.io MBBank reference payload
+    // Khớp chính xác từng byte với chuỗi VietQR mẫu chính thức từ img.vietqr.io (MBBank)
     expect(payload).toBe(
       '00020101021238540010A00000072701240006970422011050180820060208QRIBFTTA530370454061000005802VN62130809RES5B0B296304843A'
     );
 
-    // Dynamic QR header: Tag 00 = 01, Tag 01 = 12
+    // Phần đầu QR động: Tag 00 = 01, Tag 01 = 12
     expect(payload.startsWith('000201010212')).toBe(true);
-    // NAPAS AID + Default BIN + Account No + Service Code
+    // Mã định danh NAPAS + BIN mặc định + Số tài khoản + Mã dịch vụ
     expect(payload).toContain('0010A000000727');
     expect(payload).toContain(`0006${DEFAULT_VIETQR_BANK_BIN}`);
     expect(payload).toContain(`0110${DEFAULT_VIETQR_ACCOUNT_NO}`);
     expect(payload).toContain(`0208${DEFAULT_VIETQR_SERVICE_CODE}`);
-    // Currency VND (704), Amount (100000), Country (VN), Additional Data Tag 62 subtag 08
+    // Tiền tệ VND (704), Số tiền (100000), Quốc gia (VN), Dữ liệu bổ sung Tag 62 nhánh 08
     expect(payload).toContain('5303704');
     expect(payload).toContain('5406100000');
     expect(payload).toContain('5802VN');
     expect(payload).toContain('62130809RES5B0B29');
 
-    // Verify Tag 63 checksum matches CRC-16/CCITT-FALSE over payload without last 4 chars
+    // Kiểm tra mã checksum Tag 63 khớp CRC-16/CCITT-FALSE của chuỗi payload (bỏ 4 ký tự cuối)
     const bodyWithTag63Prefix = payload.slice(0, -4);
     const embeddedCrc = payload.slice(-4);
     expect(bodyWithTag63Prefix.endsWith('6304')).toBe(true);
@@ -72,17 +75,19 @@ describe('VietQR NAPAS 247 Dynamic QR Generator & CRC-16/CCITT-FALSE', () => {
     expect(embeddedCrc).toBe(crc16CcittFalse(bodyWithTag63Prefix));
   });
 
+  // Kiểm thử dùng phương thức QR tĩnh (010211) và bỏ Tag 54 số tiền khi số tiền bằng 0
   it('uses static initiation method (010211) without Tag 54 when amount is zero', () => {
     const payload = buildVietQrPayload({
       amount: 0,
       bookingCode: 'RES-STATIC1',
     });
     expect(payload.startsWith('000201010211')).toBe(true);
-    // Tag 53 (VND currency) goes straight to Tag 58 (VN) with no Tag 54 amount in between
+    // Tag 53 (tiền tệ VND) nối thẳng sang Tag 58 (VN), không có Tag 54 số tiền ở giữa
     expect(payload).toContain('53037045802VN');
     expect(payload.slice(-4)).toBe(crc16CcittFalse(payload.slice(0, -4)));
   });
 
+  // Kiểm thử làm tròn số tiền thập phân và xóa dấu tiếng Việt, dấu gạch ngang trong nội dung chuyển khoản
   it('rounds decimal amounts and sanitizes Vietnamese diacritics and hyphens in transfer notes', () => {
     expect(sanitizeTransferNote('Đặt cọc RES-AA11BB!')).toBe('Dat coc RESAA11BB');
 
@@ -95,6 +100,7 @@ describe('VietQR NAPAS 247 Dynamic QR Generator & CRC-16/CCITT-FALSE', () => {
     expect(payload.slice(-4)).toBe(crc16CcittFalse(payload.slice(0, -4)));
   });
 
+  // Kiểm thử hỗ trợ ghi đè mã BIN ngân hàng, số tài khoản và tên chủ tài khoản qua biến môi trường
   it('supports overriding bank BIN, account number, and account name via environment variables', () => {
     process.env.VIETQR_BANK_BIN = '970436';
     process.env.VIETQR_ACCOUNT_NO = '0123456789';

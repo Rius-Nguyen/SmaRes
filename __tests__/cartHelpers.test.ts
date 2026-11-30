@@ -31,6 +31,7 @@ const TEA_DISH_INPUT: Omit<AddCartItemInput, 'customizations'> = {
 };
 
 describe('cartHelpers', () => {
+  // Kiểm thử chuẩn hóa tùy chọn món và tạo cartKey giống nhau cho cả camelCase lẫn snake_case
   it('normalizeCustomizations and buildCartKey canonicalize camelCase and snake_case identically', () => {
     const camelNormalized = normalizeCustomizations({
       spicyLevel: 'HOT',
@@ -68,6 +69,7 @@ describe('cartHelpers', () => {
     );
   });
 
+  // Kiểm thử thêm 2 biến thể khác nhau của cùng món sẽ tách cartKey riêng, còn biến thể giống nhau sẽ gộp số lượng
   it('adding two customized variants of the same _id keeps distinct cartKeys and merges identical variants', () => {
     let list: CartItem[] = [];
 
@@ -96,7 +98,7 @@ describe('cartHelpers', () => {
     expect(list[0].quantity).toBe(1);
     expect(list[1].quantity).toBe(2);
 
-    // Adding the second variant again using legacy snake_case keys merges into entry [1]
+    // Thêm lại biến thể thứ 2 bằng khóa snake_case cũ sẽ gộp cộng dồn vào mục [1]
     list = addItemToCartList(
       list,
       {
@@ -110,13 +112,14 @@ describe('cartHelpers', () => {
     expect(list[0].quantity).toBe(1);
     expect(list[1].quantity).toBe(3);
 
-    // Non-positive or non-finite quantities leave list unchanged
+    // Số lượng <= 0 hoặc không hữu hạn sẽ giữ nguyên danh sách
     const unchangedZero = addItemToCartList(list, PHO_DISH_INPUT, 0);
     const unchangedNaN = addItemToCartList(list, PHO_DISH_INPUT, Number.NaN);
     expect(unchangedZero).toHaveLength(2);
     expect(unchangedNaN).toHaveLength(2);
   });
 
+  // Kiểm thử cập nhật số lượng hoặc xóa món theo cartKey không ảnh hưởng các biến thể khác cùng _id
   it('updateItemQuantityInCartList and removeItemFromCartList by cartKey leave sibling variants untouched', () => {
     let list: CartItem[] = [];
     list = addItemToCartList(
@@ -140,33 +143,34 @@ describe('cartHelpers', () => {
     const firstKey = list[0].cartKey;
     const secondKey = list[1].cartKey;
 
-    // Update quantity of the first variant only
+    // Chỉ cập nhật số lượng của biến thể đầu tiên
     list = updateItemQuantityInCartList(list, firstKey, 5);
     expect(list).toHaveLength(2);
     expect(list[0].quantity).toBe(5);
     expect(list[1].quantity).toBe(1);
 
-    // Non-finite quantity leaves list unchanged
+    // Số lượng không hữu hạn sẽ giữ nguyên danh sách
     const unchangedNaN = updateItemQuantityInCartList(list, firstKey, Number.NaN);
     expect(unchangedNaN[0].quantity).toBe(5);
 
-    // Updating quantity to 0 removes only the targeted variant
+    // Cập nhật số lượng về 0 chỉ xóa đúng biến thể được chọn
     const afterZeroUpdate = updateItemQuantityInCartList(list, firstKey, 0);
     expect(afterZeroUpdate).toHaveLength(1);
     expect(afterZeroUpdate[0].cartKey).toBe(secondKey);
     expect(afterZeroUpdate[0].quantity).toBe(1);
 
-    // Removing the second variant leaves the first untouched
+    // Xóa biến thể thứ 2 không làm ảnh hưởng biến thể đầu tiên
     const afterRemoveSecond = removeItemFromCartList(list, secondKey);
     expect(afterRemoveSecond).toHaveLength(1);
     expect(afterRemoveSecond[0].cartKey).toBe(firstKey);
     expect(afterRemoveSecond[0].quantity).toBe(5);
 
-    // Legacy removal by plain _id (without '::') removes all variants of that dish
+    // Xóa theo kiểu cũ bằng _id thuần (không có '::') sẽ xóa mọi biến thể của món đó
     const afterLegacyRemove = removeItemFromCartList(list, TEA_DISH_INPUT._id);
     expect(afterLegacyRemove).toHaveLength(0);
   });
 
+  // Kiểm thử nâng cấp dữ liệu giỏ hàng cũ chưa có cartKey, gộp món trùng và loại bỏ dòng lỗi
   it('migrateCartItems upgrades legacy items without cartKey, merges duplicate variants, and drops invalid rows', () => {
     const legacyPayload = [
       {
@@ -205,7 +209,7 @@ describe('cartHelpers', () => {
         quantity: 1,
         customizations: { spicyLevel: 'HOT', allergyNotes: '' },
       },
-      // Corrupt / invalid rows that must be discarded
+      // Các dòng dữ liệu lỗi / không hợp lệ phải bị loại bỏ
       null,
       { _id: '', name: 'Missing ID', price: 10000, quantity: 1 },
       { _id: 'dish-zero', name: 'Zero Qty', price: 10000, quantity: 0 },
@@ -215,19 +219,19 @@ describe('cartHelpers', () => {
     const migrated = migrateCartItems(legacyPayload);
     expect(migrated).toHaveLength(3);
 
-    // Legacy item without cartKey is upgraded
+    // Món cũ chưa có cartKey sẽ được nâng cấp tự động
     expect(migrated[0]._id).toBe('dish-a');
     expect(migrated[0].cartKey).toBe(buildCartKey('dish-a'));
     expect(migrated[0].quantity).toBe(2);
 
-    // Duplicate equivalent variants (snake_case legacy + camelCase) merged into quantity 3
+    // Các biến thể trùng nhau (snake_case cũ + camelCase) được gộp lại thành số lượng 3
     expect(migrated[1]._id).toBe('dish-b');
     expect(migrated[1].cartKey).toBe(
       buildCartKey('dish-b', { spicyLevel: 'MILD', allergyNotes: 'Không tiêu' })
     );
     expect(migrated[1].quantity).toBe(3);
 
-    // Distinct spicy variant of same _id stays separate
+    // Biến thể vị cay khác nhau của cùng _id vẫn giữ tách riêng
     expect(migrated[2]._id).toBe('dish-b');
     expect(migrated[2].cartKey).toBe(buildCartKey('dish-b', { spicyLevel: 'HOT' }));
     expect(migrated[2].quantity).toBe(1);
@@ -238,6 +242,7 @@ describe('cartHelpers', () => {
 });
 
 describe('formatMoney', () => {
+  // Kiểm thử định dạng tiền VND đúng chuẩn Việt Nam và tự động trả về 0đ khi dữ liệu số không hợp lệ
   it('formats Vietnamese VND values and safely falls back to 0đ for invalid numbers', () => {
     expect(formatMoney(380000)).toBe('380.000đ');
     expect(formatMoney(85000)).toBe('85.000đ');

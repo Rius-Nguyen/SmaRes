@@ -10,6 +10,7 @@ import {
 } from '@/app/lib/tableStateMachine';
 
 describe('tableStateMachine', () => {
+  // Kiểm thử kiểm tra hợp lệ và chuẩn hóa chuỗi trạng thái bàn an toàn
   it('validates and normalizes table statuses safely', () => {
     expect(isTableStatus(TABLE_STATUS.AVAILABLE)).toBe(true);
     expect(isTableStatus(TABLE_STATUS.RESERVED)).toBe(true);
@@ -25,6 +26,7 @@ describe('tableStateMachine', () => {
     expect(normalizeTableStatus(null)).toBeNull();
   });
 
+  // Kiểm thử cho phép các bước chuyển trạng thái bàn hợp lệ theo đúng quy trình
   it('enforces valid table state transitions', () => {
     expect(canTransitionTableStatus('AVAILABLE', 'RESERVED')).toBe(true);
     expect(canTransitionTableStatus('AVAILABLE', 'SEATED')).toBe(true);
@@ -34,6 +36,7 @@ describe('tableStateMachine', () => {
     expect(canTransitionTableStatus('CLEANING', 'AVAILABLE')).toBe(true);
   });
 
+  // Kiểm thử từ chối chuyển trạng thái sai quy trình, chuyển về chính nó hoặc trạng thái không xác định
   it('rejects invalid, self, and unknown table state transitions', () => {
     expect(canTransitionTableStatus('AVAILABLE', 'CLEANING')).toBe(false);
     expect(canTransitionTableStatus('AVAILABLE', 'AVAILABLE')).toBe(false);
@@ -49,6 +52,7 @@ describe('tableStateMachine', () => {
     expect(canTransitionTableStatus('AVAILABLE', 'UNKNOWN')).toBe(false);
   });
 
+  // Kiểm thử trả về danh sách trạng thái kế tiếp hợp lệ và mảng rỗng nếu trạng thái đầu vào không hợp lệ
   it('returns allowed next statuses for valid states and empty array for invalid states', () => {
     expect(getAllowedNextTableStatuses('AVAILABLE')).toEqual(ALLOWED_TABLE_TRANSITIONS.AVAILABLE);
     expect(getAllowedNextTableStatuses('RESERVED')).toEqual(['AVAILABLE', 'SEATED']);
@@ -58,6 +62,7 @@ describe('tableStateMachine', () => {
     expect(getAllowedNextTableStatuses('')).toEqual([]);
   });
 
+  // Kiểm thử ánh xạ chuyển đổi trạng thái bàn sang trạng thái đơn đặt bàn tương ứng
   it('maps table transitions to corresponding reservation statuses', () => {
     expect(getReservationStatusForTransition('SEATED', 'RESERVED')).toBe('CHECKED_IN');
     expect(getReservationStatusForTransition('SEATED', 'AVAILABLE')).toBe('CHECKED_IN');

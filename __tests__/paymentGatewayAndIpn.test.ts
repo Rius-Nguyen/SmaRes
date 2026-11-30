@@ -244,6 +244,7 @@ describe('TK-126 & TK-127: Deposit Calc, VNPay/MoMo Sandbox, IPN & Status', () =
     globalThis.fetch = ORIGINAL_FETCH;
   });
 
+  // Kiểm thử công thức tính tiền cọc đặt bàn + món đặt trước theo đúng nghiệp vụ BR-RES-07
   it('calculates deposit amount strictly according to BR-RES-07', async () => {
     expect(isVipOrLargeTable({ tableNumber: 'B02', zoneName: 'Khu Trung Tâm', capacity: 4, guests: 4 })).toBe(false);
     expect(isVipOrLargeTable({ tableNumber: 'V01', zoneName: 'Khu VIP', capacity: 4, guests: 2 })).toBe(true);
@@ -328,6 +329,7 @@ describe('TK-126 & TK-127: Deposit Calc, VNPay/MoMo Sandbox, IPN & Status', () =
     expect(verifiedTotal).toBe(750_000);
   });
 
+  // Kiểm thử POST /api/transactions bắt buộc tính tiền cọc ở phía Server theo BR-RES-07 cho thanh toán BANK_QR
   it('POST /api/transactions enforces server-side BR-RES-07 calculation for BANK_QR', async () => {
     const reservationSave = vi.fn().mockResolvedValue(undefined);
     mocks.reservationFindById.mockResolvedValue({
@@ -385,6 +387,7 @@ describe('TK-126 & TK-127: Deposit Calc, VNPay/MoMo Sandbox, IPN & Status', () =
     expect(reservationSave).toHaveBeenCalled();
   });
 
+  // Kiểm thử tạo và xác thực chữ ký URL thanh toán VNPay HMAC-SHA512 theo múi giờ Việt Nam UTC+7
   it('generates and verifies VNPay HMAC-SHA512 URL with Vietnam UTC+7 timestamps', () => {
     // 2026-11-19T17:05:09.000Z => 2026-11-20 00:05:09 GMT+7
     expect(formatVnpayDate(new Date('2026-11-19T17:05:09.000Z'))).toBe('20261120000509');
@@ -406,6 +409,7 @@ describe('TK-126 & TK-127: Deposit Calc, VNPay/MoMo Sandbox, IPN & Status', () =
     expect(verifyVnpaySignature({ ...paramsObj, vnp_Amount: '1000000' })).toBe(false);
   });
 
+  // Kiểm thử tạo request thanh toán MoMo captureWallet HMAC-SHA256 và xác thực chữ ký IPN
   it('generates MoMo captureWallet HMAC-SHA256 request and verifies IPN signature', async () => {
     let capturedBody: Record<string, unknown> = {};
     globalThis.fetch = vi.fn(async (_url, init) => {
@@ -451,6 +455,7 @@ describe('TK-126 & TK-127: Deposit Calc, VNPay/MoMo Sandbox, IPN & Status', () =
     expect(verifyMomoSignature({ ...validIpn, amount: 100 })).toBe(false);
   });
 
+  // Kiểm thử tạo thanh toán: khóa bàn trước, bỏ qua số tiền client giả mạo và trả về 409 nếu xung đột khóa
   it('POST /api/payments/create acquires lock, ignores forged client amount, and enforces 409 lock conflicts', async () => {
     const expiresAtIso = new Date(Date.now() + 600_000).toISOString();
 
@@ -542,6 +547,7 @@ describe('TK-126 & TK-127: Deposit Calc, VNPay/MoMo Sandbox, IPN & Status', () =
     expect(noConfigRes.status).toBe(400);
   });
 
+  // Kiểm thử xử lý đầy đủ mã phản hồi VNPay IPN: 00 (PAID/email/nhả khóa/xóa dữ liệu nhạy cảm), 02, 97, 04, 01, 24
   it('handles VNPay IPN: 00 (PAID + email + lock release + BR-OPS-04 scrub), 02 (idempotency), 97, 04, 01, 24', async () => {
     // 1. Thành công (00)
     mockLeanDirect(mocks.transactionFindOne, {
@@ -706,6 +712,7 @@ describe('TK-126 & TK-127: Deposit Calc, VNPay/MoMo Sandbox, IPN & Status', () =
     });
   });
 
+  // Kiểm thử xử lý MoMo IPN: PAID (204), chống gọi trùng (204), sai chữ ký (400), lệch tiền (400), FAILED (204)
   it('handles MoMo IPN: PAID (204), idempotent replay (204), invalid sig (400), amount mismatch (400), FAILED (204)', async () => {
     mockLeanDirect(mocks.transactionFindOne, {
       _id: TRANSACTION_ID,
@@ -843,6 +850,7 @@ describe('TK-126 & TK-127: Deposit Calc, VNPay/MoMo Sandbox, IPN & Status', () =
     });
   });
 
+  // Kiểm thử GET /api/payments/status trả về PAID không làm lộ rawResponse và từ chối chữ ký không hợp lệ
   it('GET /api/payments/status returns PAID without leaking rawResponse and rejects bad signature', async () => {
     const futureExpiry = new Date(Date.now() + 300_000);
     mockSelectLean(mocks.transactionFindOne, {
@@ -902,6 +910,7 @@ describe('TK-126 & TK-127: Deposit Calc, VNPay/MoMo Sandbox, IPN & Status', () =
     expect(badBody.data.signatureValid).toBe(false);
   });
 
+  // Kiểm thử POST /api/transactions từ chối món đặc biệt (isPreOrderOnly) khi thời gian đặt trước dưới 5 giờ
   it('POST /api/transactions rejects isPreOrderOnly dishes when booking lead time is under 5 hours', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-11-22T07:00:00.000Z')); // 14:00 GMT+7
@@ -912,7 +921,7 @@ describe('TK-126 & TK-127: Deposit Calc, VNPay/MoMo Sandbox, IPN & Status', () =
         tableId: '507f1f77bcf86cd799439021',
         tableNumber: 'B04',
         date: '2026-11-22',
-        time: '18:00', // 4 hours ahead (< 5h)
+        time: '18:00', // Đặt trước 4 giờ (< 5 giờ)
         guests: 4,
         phone: '0901234567',
         customerName: 'Nguyen Van A',

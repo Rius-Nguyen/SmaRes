@@ -50,10 +50,11 @@ describe('Admin Revenue Helpers & API (TK-186 Backend)', () => {
     }
   });
 
+  // Kiểm thử tạo khung ngày/tuần liên tục theo múi giờ Việt Nam và xử lý chuẩn thời điểm giao năm ISO
   it('builds continuous day/week buckets in Asia/Ho_Chi_Minh and handles ISO year crossover accurately', () => {
-    // 2024-12-30 (Monday) has Thursday 2025-01-02 -> ISO week 2025-W01
+    // 2024-12-30 (Thứ 2) có Thứ 5 là 2025-01-02 -> tuần ISO 2025-W01
     expect(getIsoWeekKeyFromMondayUtc(new Date(Date.UTC(2024, 11, 30)))).toBe('2025-W01');
-    // 2026-01-05 (Monday) -> 2026-W02
+    // 2026-01-05 (Thứ 2) -> tuần ISO 2026-W02
     expect(getIsoWeekKeyFromMondayUtc(new Date(Date.UTC(2026, 0, 5)))).toBe('2026-W02');
 
     // 2026-11-21T10:00:00+07:00 = 2026-11-21T03:00:00Z
@@ -81,6 +82,7 @@ describe('Admin Revenue Helpers & API (TK-186 Backend)', () => {
     expect(merged.summary.peakBucket?.key).toBe('2026-11-21');
   });
 
+  // Kiểm thử GET /api/admin/revenue kiểm tra quyền admin (401/403) và từ chối period không hợp lệ (400)
   it('GET /api/admin/revenue enforces admin RBAC (401/403) and rejects invalid period with 400', async () => {
     const unauthRes = await GET(new NextRequest('http://localhost/api/admin/revenue'));
     expect(unauthRes.status).toBe(401);
@@ -113,6 +115,7 @@ describe('Admin Revenue Helpers & API (TK-186 Backend)', () => {
     expect(mocks.orderAggregate).not.toHaveBeenCalled();
   });
 
+  // Kiểm thử thống kê doanh thu theo ngày: loại trừ đơn CANCELLED và điền 0 cho ngày không có đơn
   it('GET /api/admin/revenue?period=day aggregates orders excluding CANCELLED and zero-fills buckets', async () => {
     const adminToken = signAuthToken({
       userId: 'admin-1',
@@ -170,6 +173,7 @@ describe('Admin Revenue Helpers & API (TK-186 Backend)', () => {
     expect(groupStage._id.$dateToString.timezone).toBe(VIETNAM_TIMEZONE);
   });
 
+  // Kiểm thử thống kê doanh thu 8 tuần ISO gần nhất và loại trừ đơn CANCELLED
   it('GET /api/admin/revenue?period=week aggregates 8 ISO weeks excluding CANCELLED', async () => {
     const adminToken = signAuthToken({
       userId: 'admin-1',
@@ -223,6 +227,7 @@ describe('Admin Revenue Helpers & API (TK-186 Backend)', () => {
     expect(groupStage._id.$dateToString.timezone).toBe(VIETNAM_TIMEZONE);
   });
 
+  // Kiểm thử API doanh thu trả về 500 khi truy vấn database gặp lỗi
   it('returns 500 when database aggregation throws', async () => {
     const adminToken = signAuthToken({
       userId: 'admin-1',
