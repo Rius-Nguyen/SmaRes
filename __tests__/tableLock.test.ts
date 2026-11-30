@@ -147,6 +147,7 @@ describe('TK-129 & TK-130: Distributed Table Lock (TTL 10 phút) & Auto-Release'
     setupDefaultEmptyCleanup();
   });
 
+  // Kiểm thử tạo khóa bàn thành công với thời hạn TTL chính xác 600 giây (10 phút)
   it('acquires a table lock with exact 600s (10-minute) TTL', async () => {
     const now = new Date('2026-11-20T10:00:00.000Z');
     const expectedExpiry = new Date(now.getTime() + 600_000);
@@ -179,6 +180,7 @@ describe('TK-129 & TK-130: Distributed Table Lock (TTL 10 phút) & Auto-Release'
     }
   });
 
+  // Kiểm thử giữ nguyên thời điểm hết hạn (không reset 10 phút) khi cùng sessionId khóa lại hoặc gắn reservationId
   it('preserves original expiresAt (does not reset 10m countdown) when the same sessionId re-acquires/binds reservationId while active', async () => {
     const step2CreatedAt = new Date('2026-11-20T10:00:00.000Z');
     const originalExpiry = new Date(step2CreatedAt.getTime() + 600_000);
@@ -227,6 +229,7 @@ describe('TK-129 & TK-130: Distributed Table Lock (TTL 10 phút) & Auto-Release'
     expect(mocks.tableLockCreate).not.toHaveBeenCalled();
   });
 
+  // Kiểm thử chống race-condition khi 2 người khóa cùng bàn đồng thời (lỗi E11000 -> 409 Conflict)
   it('prevents race condition when 2 users acquire lock concurrently (unique index E11000 -> 409 Conflict)', async () => {
     const now = new Date('2026-11-20T10:00:00.000Z');
     const lockedUntil = new Date(now.getTime() + 600_000);
@@ -276,7 +279,7 @@ describe('TK-129 & TK-130: Distributed Table Lock (TTL 10 phút) & Auto-Release'
       expect(blocked[0].lockedUntil?.toISOString()).toBe(lockedUntil.toISOString());
     }
 
-    // Verify HTTP 409 response via POST /api/table-locks when locked by another user
+    // Kiểm tra phản hồi HTTP 409 qua POST /api/table-locks khi bàn đã bị người khác khóa
     mockSelectLean(mocks.tableFindById, { _id: TABLE_ID, tableNumber: 'B01' });
     mocks.tableLockCreate.mockRejectedValueOnce(
       Object.assign(new Error('E11000 duplicate key'), { code: 11000 })
@@ -302,6 +305,7 @@ describe('TK-129 & TK-130: Distributed Table Lock (TTL 10 phút) & Auto-Release'
     expect(body.data.lockedUntil).toBe(lockedUntil.toISOString());
   });
 
+  // Kiểm thử trả về 409 ALREADY_RESERVED khi khung giờ trùng đơn CONFIRMED/CHECKED_IN (cửa sổ 180 phút)
   it('returns 409 ALREADY_RESERVED when slot overlaps an active CONFIRMED/CHECKED_IN reservation (180-minute window: 150m dining + 30m cleaning)', async () => {
     mockSelectLean(mocks.tableFindById, { _id: TABLE_ID, tableNumber: 'B01' });
     // Lần 1 (cleanup expired): [], lần 2 (same-day active reservations): đơn 19:00 (ăn tới 21:30 + dọn tới 22:00) chồng lấn với 21:45
@@ -347,6 +351,7 @@ describe('TK-129 & TK-130: Distributed Table Lock (TTL 10 phút) & Auto-Release'
     });
   });
 
+  // Kiểm thử trả về 409 TABLE_LOCKED khi session khác đang giữ khóa trùng giờ và tự nhả khóa cũ khi khách đổi bàn
   it('returns 409 TABLE_LOCKED when another session holds an overlapping lock (19:00 vs 21:45) and releases previous unlinked lock of same session when switching tables', async () => {
     const now = new Date('2026-11-20T10:00:00.000Z');
     const otherExpiry = new Date(now.getTime() + 500_000);
@@ -405,6 +410,7 @@ describe('TK-129 & TK-130: Distributed Table Lock (TTL 10 phút) & Auto-Release'
     });
   });
 
+  // Kiểm thử tự động nhả khóa hết hạn 10 phút, chuyển giao dịch/đơn sang EXPIRED và giải phóng bàn cho khách mới
   it('auto-releases expired 10-minute locks, marks tx/reservation EXPIRED, frees table & allows new user', async () => {
     const expiredNow = new Date('2026-11-20T10:10:01.000Z');
     const newExpiry = new Date(expiredNow.getTime() + 600_000);
@@ -484,6 +490,7 @@ describe('TK-129 & TK-130: Distributed Table Lock (TTL 10 phút) & Auto-Release'
     }
   });
 
+  // Kiểm thử nhả khóa và đánh dấu giao dịch/đơn FAILED khi khách hủy thanh toán qua API release
   it('releases lock & marks tx/reservation FAILED when user cancels payment via POST /api/table-locks/release', async () => {
     const activeExpiry = new Date(Date.now() + 500_000);
     mockSelectLean(mocks.tableLockFindOne, {
@@ -535,6 +542,7 @@ describe('TK-129 & TK-130: Distributed Table Lock (TTL 10 phút) & Auto-Release'
     );
   });
 
+  // Kiểm thử trả về 403 Forbidden nếu session khác cố tình gửi yêu cầu nhả khóa bàn
   it('returns 403 Forbidden if a different session tries to release an active lock', async () => {
     const activeExpiry = new Date(Date.now() + 500_000);
     mockSelectLean(mocks.tableLockFindOne, {
@@ -564,6 +572,7 @@ describe('TK-129 & TK-130: Distributed Table Lock (TTL 10 phút) & Auto-Release'
     expect(mocks.tableLockDeleteOne).not.toHaveBeenCalled();
   });
 
+  // Kiểm thử đảm bảo không bao giờ hủy hoặc ghi đè đơn đặt bàn đã PAID khi nhận yêu cầu nhả khóa FAILED
   it('never cancels or overwrites a reservation that is already PAID during FAILED release', async () => {
     mockSelectLean(mocks.tableLockFindOne, null);
     mocks.reservationFindOneAndUpdate.mockResolvedValue(null);
@@ -594,6 +603,7 @@ describe('TK-129 & TK-130: Distributed Table Lock (TTL 10 phút) & Auto-Release'
     expect(mocks.tableFindOneAndUpdate).not.toHaveBeenCalled();
   });
 
+  // Kiểm thử đánh dấu bàn đang khóa là không khả dụng trong GET /api/tables/availability và mở lại khi hết hạn
   it('marks locked tables as unavailable in GET /api/tables/availability and releases once expired', async () => {
     const sortMock = vi.fn().mockReturnValue({
       lean: vi.fn().mockResolvedValue([
@@ -707,6 +717,7 @@ describe('TK-129 & TK-130: Distributed Table Lock (TTL 10 phút) & Auto-Release'
     expect(dataOwn.tables[0].sessionId).toBeUndefined();
   });
 
+  // Kiểm thử GET /api/table-locks không làm lộ sessionId và từ chối lý do nhả khóa không hợp lệ
   it('checks lock status via GET /api/table-locks without leaking sessionId and rejects invalid release reason', async () => {
     const futureExpiry = new Date(Date.now() + 240_000);
     mockSelectLean(mocks.tableLockFindOne, {

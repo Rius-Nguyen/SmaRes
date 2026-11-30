@@ -24,6 +24,7 @@ function createMockDeps(
 }
 
 describe('validateTableQrAccessCore', () => {
+  // Kiểm thử quét QR bàn đang AVAILABLE trả về 403 TABLE_NOT_OCCUPIED (chưa có khách ngồi)
   it('returns 403 TABLE_NOT_OCCUPIED when table status is AVAILABLE', async () => {
     const deps = createMockDeps({
       B01: { _id: 'tbl-1', tableNumber: 'B01', zoneName: 'Tầng 1', status: 'AVAILABLE' },
@@ -42,6 +43,7 @@ describe('validateTableQrAccessCore', () => {
     });
   });
 
+  // Kiểm thử quét QR bàn đang RESERVED trả về 403 TABLE_NOT_OCCUPIED (chưa check-in)
   it('returns 403 TABLE_NOT_OCCUPIED when table status is RESERVED', async () => {
     const deps = createMockDeps({
       B02: { _id: 'tbl-2', tableNumber: 'B02', zoneName: 'VIP', status: 'RESERVED' },
@@ -60,6 +62,7 @@ describe('validateTableQrAccessCore', () => {
     });
   });
 
+  // Kiểm thử quét QR bàn đang CLEANING trả về 403 TABLE_NOT_OCCUPIED (đang dọn bàn)
   it('returns 403 TABLE_NOT_OCCUPIED when table status is CLEANING', async () => {
     const deps = createMockDeps({
       B03: { _id: 'tbl-3', tableNumber: 'B03', status: 'CLEANING' },
@@ -78,6 +81,7 @@ describe('validateTableQrAccessCore', () => {
     });
   });
 
+  // Kiểm thử quét QR bàn đang SEATED có đơn đã check-in trả về 200 (can_order: true)
   it('returns 200 with can_order: true when table is SEATED with checked-in reservation', async () => {
     const checkInTime = new Date('2026-11-19T11:30:00.000Z');
     const deps = createMockDeps(
@@ -116,6 +120,7 @@ describe('validateTableQrAccessCore', () => {
     });
   });
 
+  // Kiểm thử quét QR bàn đang SEATED cho khách vãng lai (walk-in) không có đơn đặt trước vẫn trả về 200
   it('returns 200 walk-in fallback when table is SEATED without a checked-in reservation', async () => {
     const tableUpdatedAt = new Date('2026-11-19T12:00:00.000Z');
     const deps = createMockDeps({
@@ -143,6 +148,7 @@ describe('validateTableQrAccessCore', () => {
     });
   });
 
+  // Kiểm thử quét QR với mã bàn không tồn tại trả về 404 TABLE_NOT_FOUND
   it('returns 404 TABLE_NOT_FOUND for unknown table', async () => {
     const deps = createMockDeps({});
 
@@ -154,6 +160,7 @@ describe('validateTableQrAccessCore', () => {
     expect(result.body.data).toBeUndefined();
   });
 
+  // Kiểm thử trả về 400 MISSING_TABLE_IDENTIFIER khi thiếu hoặc rỗng mã định danh bàn
   it('returns 400 MISSING_TABLE_IDENTIFIER for empty or missing identifier', async () => {
     const deps = createMockDeps({});
 
@@ -168,6 +175,7 @@ describe('validateTableQrAccessCore', () => {
     expect(blankResult.body.error).toBe('MISSING_TABLE_IDENTIFIER');
   });
 
+  // Kiểm thử trả về 500 INTERNAL_SERVER_ERROR khi truy vấn dữ liệu gặp lỗi bất ngờ
   it('returns 500 INTERNAL_SERVER_ERROR if dependency lookup throws', async () => {
     const failingDeps: ValidateQrAccessDeps = {
       async findTableByNumber() {

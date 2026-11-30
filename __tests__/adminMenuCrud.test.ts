@@ -70,6 +70,7 @@ describe('Admin Menu CRUD & RBAC API (TK-201)', () => {
     }
   });
 
+  // Kiểm thử GET /api/menu trả về danh sách món ăn và các danh mục hợp lệ
   it('GET /api/menu returns menu items and VALID_MENU_CATEGORIES', async () => {
     mocks.menuItemCountDocuments.mockResolvedValueOnce(1);
     const lean = vi.fn().mockResolvedValueOnce([
@@ -111,6 +112,7 @@ describe('Admin Menu CRUD & RBAC API (TK-201)', () => {
       category: 'Món chính',
     };
 
+    // Kiểm thử POST /api/menu trả về 401 khi chưa đăng nhập
     it('returns 401 when unauthenticated', async () => {
       const req = new NextRequest('http://localhost/api/menu', {
         method: 'POST',
@@ -122,6 +124,7 @@ describe('Admin Menu CRUD & RBAC API (TK-201)', () => {
       expect(mocks.menuItemCreate).not.toHaveBeenCalled();
     });
 
+    // Kiểm thử POST /api/menu trả về 403 đối với vai trò customer và staff
     it('returns 403 for customer and staff roles', async () => {
       for (const role of ['customer', 'staff'] as const) {
         const token = signAuthToken({
@@ -141,6 +144,7 @@ describe('Admin Menu CRUD & RBAC API (TK-201)', () => {
       expect(mocks.menuItemCreate).not.toHaveBeenCalled();
     });
 
+    // Kiểm thử POST /api/menu trả về 400 khi thiếu tên món, giá âm, sai danh mục hoặc imageUrl không an toàn
     it('returns 400 for missing name, negative price, invalid category, or unsafe imageUrl', async () => {
       const adminToken = signAuthToken({
         userId: 'admin-1',
@@ -172,6 +176,7 @@ describe('Admin Menu CRUD & RBAC API (TK-201)', () => {
       expect(mocks.menuItemCreate).not.toHaveBeenCalled();
     });
 
+    // Kiểm thử POST /api/menu trả về 201 và tạo mới món ăn khi admin gửi dữ liệu hợp lệ
     it('returns 201 and creates MenuItem when admin passes valid payload', async () => {
       const adminToken = signAuthToken({
         userId: 'admin-1',
@@ -214,6 +219,7 @@ describe('Admin Menu CRUD & RBAC API (TK-201)', () => {
   });
 
   describe('GET / PUT / DELETE /api/menu/[id]', () => {
+    // Kiểm thử GET /api/menu/[id] kiểm tra định dạng ObjectId, trả về 404 nếu không thấy hoặc 200 nếu hợp lệ
     it('GET /api/menu/[id] validates ObjectId and returns 404 or 200', async () => {
       const badRes = await getMenuById(
         new NextRequest(`http://localhost/api/menu/${INVALID_ID}`),
@@ -244,6 +250,7 @@ describe('Admin Menu CRUD & RBAC API (TK-201)', () => {
       expect(okRes.status).toBe(200);
     });
 
+    // Kiểm thử PUT /api/menu/[id] kiểm tra quyền admin, validate id/dữ liệu, xử lý 404 và lưu cập nhật món
     it('PUT /api/menu/[id] enforces admin RBAC, validates id/payload, handles 404, and saves updates', async () => {
       const unauthRes = await updateMenu(
         new NextRequest(`http://localhost/api/menu/${VALID_ID}`, {
@@ -349,6 +356,7 @@ describe('Admin Menu CRUD & RBAC API (TK-201)', () => {
       expect(save).toHaveBeenCalledTimes(1);
     });
 
+    // Kiểm thử DELETE /api/menu/[id] kiểm tra quyền admin, validate id, xử lý 404 và xóa món thành công
     it('DELETE /api/menu/[id] enforces admin RBAC, validates id, handles 404, and deletes item', async () => {
       const unauthRes = await deleteMenu(
         new NextRequest(`http://localhost/api/menu/${VALID_ID}`, { method: 'DELETE' }),
@@ -418,6 +426,7 @@ describe('Admin Menu CRUD & RBAC API (TK-201)', () => {
   });
 
   describe('PATCH /api/menu/[id]/toggle-availability', () => {
+    // Kiểm thử PATCH /api/menu/[id]/toggle-availability: kiểm tra quyền staff/admin, validate boolean và đảo trạng thái còn/hết món
     it('enforces staff/admin RBAC, validates boolean isAvailable, and supports both explicit and automatic toggle', async () => {
       const unauthRes = await toggleAvailability(
         new NextRequest(`http://localhost/api/menu/${VALID_ID}/toggle-availability`, {

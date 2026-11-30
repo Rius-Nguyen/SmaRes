@@ -10,6 +10,7 @@ import {
 } from '@/app/lib/kdsAggregation';
 
 describe('kdsAggregation', () => {
+  // Kiểm thử chuẩn hóa trạng thái đơn hàng hợp lệ và mặc định PENDING cho trạng thái lạ
   it('normalizeOrderStatus normalizes known statuses and defaults unknowns to PENDING', () => {
     expect(normalizeOrderStatus('pending')).toBe(KDS_ORDER_STATUS.PENDING);
     expect(normalizeOrderStatus(' COOKING ')).toBe(KDS_ORDER_STATUS.COOKING);
@@ -21,6 +22,7 @@ describe('kdsAggregation', () => {
     expect(normalizeOrderStatus('UNKNOWN')).toBe(KDS_ORDER_STATUS.PENDING);
   });
 
+  // Kiểm thử chuẩn hóa tùy chọn món cho KDS hỗ trợ camelCase, snake_case và giá trị mặc định
   it('normalizeOrderCustomization supports camelCase, snake_case, and defaults', () => {
     expect(normalizeOrderCustomization(null)).toEqual({
       spicyLevel: 'NONE',
@@ -55,7 +57,7 @@ describe('kdsAggregation', () => {
       allergyNotes: 'Dị ứng đậu phộng',
     });
 
-    // camelCase takes precedence over snake_case when both are present
+    // camelCase được ưu tiên hơn snake_case khi cả hai cùng tồn tại
     expect(
       normalizeOrderCustomization({
         spicyLevel: 'mild',
@@ -73,6 +75,7 @@ describe('kdsAggregation', () => {
     });
   });
 
+  // Kiểm thử dịch nhãn độ cay sang tiếng Việt và ẩn mức mặc định 100% đường/đá trừ khi được yêu cầu
   it('formatCustomizationLabels translates spice levels and hides 100% drink defaults unless requested', () => {
     expect(
       formatCustomizationLabels({
@@ -102,6 +105,7 @@ describe('kdsAggregation', () => {
     ).toEqual(['Đá: 100%', 'Ngọt: 100%']);
   });
 
+  // Kiểm thử gom nhóm món cho bếp theo menuItemId/foodId trên nhiều bàn và loại trừ đơn COMPLETED/CANCELLED
   it('groupKitchenDishes aggregates by menuItemId and foodId across tables and excludes COMPLETED/CANCELLED', () => {
     const t1 = new Date('2026-11-19T11:00:00.000Z');
     const t2 = new Date('2026-11-19T11:05:00.000Z');
@@ -213,7 +217,7 @@ describe('kdsAggregation', () => {
     const grouped = groupKitchenDishes(orders);
     expect(grouped).toHaveLength(3);
 
-    // First item must be COOKING (from PREPARING ord-2)
+    // Món đầu tiên phải có trạng thái COOKING (từ đơn PREPARING ord-2)
     const pho = grouped[0];
     expect(pho.dishKey).toBe('menu-pho-bo');
     expect(pho.menuItemId).toBe('menu-pho-bo');
@@ -227,7 +231,7 @@ describe('kdsAggregation', () => {
       'Bàn B02: Độ cay: Cay nhẹ',
     ]);
 
-    // Second item is PENDING with earlier oldestOrderTime (t2 < t4)
+    // Món thứ hai là PENDING với thời điểm đặt cũ nhất sớm hơn (t2 < t4)
     const traDao = grouped[1];
     expect(traDao.dishKey).toBe('food-tra-dao');
     expect(traDao.foodId).toBe('food-tra-dao');
@@ -248,6 +252,7 @@ describe('kdsAggregation', () => {
     expect(flan.breakdownSummary).toBe('(Bàn 05: 2)');
   });
 
+  // Kiểm thử gộp khóa chung giữa menuItemId và foodId, đồng thời gán nhãn mặc định 'Mang về' nếu không có bàn
   it('groupKitchenDishes merges shared key across menuItemId and foodId and falls back to Mang về', () => {
     const orders: KDSOrder[] = [
       {
@@ -275,6 +280,7 @@ describe('kdsAggregation', () => {
     expect(grouped[0].breakdownSummary).toBe('(Mang về: 1, Bàn T09: 2)');
   });
 
+  // Kiểm thử trả về mảng rỗng khi không có đơn hàng hoặc tất cả đơn đã hoàn thành
   it('returns empty array for empty or all-completed orders', () => {
     expect(groupKitchenDishes([])).toEqual([]);
     expect(
@@ -289,6 +295,7 @@ describe('kdsAggregation', () => {
     ).toEqual([]);
   });
 
+  // Kiểm thử tính số phút chờ món không âm và trả về 0 nếu timestamp không hợp lệ
   it('getWaitMinutes returns non-negative elapsed minutes and 0 on invalid timestamps', () => {
     const fiveMinutesAgo = new Date(Date.now() - 5 * 60_000 - 15_000);
     const wait = getWaitMinutes(fiveMinutesAgo);

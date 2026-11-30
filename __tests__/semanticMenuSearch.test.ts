@@ -92,6 +92,7 @@ const SAMPLE_MENU: MenuItemData[] = [
 ];
 
 describe('semanticMenuSearch', () => {
+  // Kiểm thử tìm kiếm phủ định vị cay ('món không cay', 'thanh đạm không cay') loại bỏ món cay và ẩn nhãn cay
   it('negated spicy queries ("món không cay", "thanh đạm không cay") suppress spicy intent & badge and exclude spicy dishes', () => {
     for (const query of ['món không cay', 'thanh đạm không cay']) {
       const results = filterDishesBySemanticIntent(SAMPLE_MENU, query, null, 'Tất cả');
@@ -107,14 +108,14 @@ describe('semanticMenuSearch', () => {
       expect(ids).toContain('m3');
       expect(ids).toContain('m5');
 
-      // Must NEVER attach spicy badge wording
+      // Tuyệt đối KHÔNG gắn nhãn hay mô tả vị cay
       for (const entry of results) {
         expect(entry.badge_reason?.includes('dậy vị cay nồng') ?? false).toBe(false);
         expect(entry.badge_reason).toBe('Phù hợp với khẩu vị thanh đạm, thanh nhẹ');
       }
     }
 
-    // Verify against real INITIAL_MENU_ITEMS dataset
+    // Kiểm chứng trên tập dữ liệu thực tế INITIAL_MENU_ITEMS
     const initialResults = filterDishesBySemanticIntent(
       INITIAL_MENU_ITEMS,
       'thanh đạm không cay',
@@ -130,6 +131,7 @@ describe('semanticMenuSearch', () => {
     }
   });
 
+  // Kiểm thử tìm kiếm khẳng định vị cay ('cay đậm đà') hoặc chip cay lọc đúng món cay kèm nhãn cay
   it('positive spicy query ("cay đậm đà") and spicy chip match spicy dishes with spicy badge', () => {
     const queryResults = filterDishesBySemanticIntent(SAMPLE_MENU, 'cay đậm đà', null, 'Tất cả');
     const m4Entry = queryResults.find((r) => r.dish._id === 'm4');
@@ -150,6 +152,7 @@ describe('semanticMenuSearch', () => {
     ).toBe(true);
   });
 
+  // Kiểm thử ưu tiên điều kiện phủ định cay hơn chip Best Seller nhưng vẫn giữ nhãn Best Seller cho món không cay
   it('negation overrides Best Seller chip spicy risk while allowing Best Seller badge on non-spicy items', () => {
     const results = filterDishesBySemanticIntent(
       SAMPLE_MENU,
@@ -167,6 +170,7 @@ describe('semanticMenuSearch', () => {
     }
   });
 
+  // Kiểm thử lọc thực đơn theo danh mục thường và cờ đặt trước của danh mục Món đặc biệt
   it('category filter narrows results by regular category and Món đặc biệt pre-order flag', () => {
     const appetizers = filterDishesBySemanticIntent(SAMPLE_MENU, '', null, 'Khai vị');
     expect(appetizers.map((r) => r.dish._id)).toEqual(['m1', 'm2']);
@@ -186,6 +190,7 @@ describe('semanticMenuSearch', () => {
     expect(drinks.map((r) => r.dish._id)).toEqual(['m8']);
   });
 
+  // Kiểm thử giữ lại món hết hàng (isAvailable: false) để UI hiển thị 'Hết món' nhưng vẫn áp dụng bộ lọc
   it('retains isAvailable: false items for UI sold-out rendering while enforcing negation & category filters', () => {
     // Sold-out dessert m6 ("Chè Sen ... thanh mát") remains present for DishCard sold-out overlay
     const desserts = filterDishesBySemanticIntent(SAMPLE_MENU, '', null, 'Tráng miệng');
@@ -193,7 +198,7 @@ describe('semanticMenuSearch', () => {
     expect(desserts[0].dish._id).toBe('m6');
     expect(desserts[0].dish.isAvailable).toBe(false);
 
-    // Sold-out m6 matches semantic light query too, preserving isAvailable: false
+    // Món m6 đã hết vẫn khớp truy vấn thanh đạm và giữ nguyên isAvailable: false
     const lightResults = filterDishesBySemanticIntent(
       SAMPLE_MENU,
       'thanh đạm không cay',
@@ -204,8 +209,8 @@ describe('semanticMenuSearch', () => {
     expect(lightResults[0].dish._id).toBe('m6');
     expect(lightResults[0].dish.isAvailable).toBe(false);
 
-    // Sold-out spicy m7 appears on positive spicy search (with isAvailable: false)
-    // and is still excluded on negated spicy query
+    // Món cay m7 đã hết vẫn xuất hiện khi tìm món cay (với isAvailable: false)
+    // và vẫn bị loại trừ khi tìm kiếm phủ định vị cay
     const spicyResults = filterDishesBySemanticIntent(SAMPLE_MENU, 'cay đậm đà', null, 'Món chính');
     expect(spicyResults.some((r) => r.dish._id === 'm7' && r.dish.isAvailable === false)).toBe(true);
 
@@ -218,6 +223,7 @@ describe('semanticMenuSearch', () => {
     expect(nonSpicyMains.some((r) => r.dish._id === 'm7')).toBe(false);
   });
 
+  // Kiểm thử tự động fallback sang tìm chuỗi con cho từ khóa thường và trả về toàn bộ món khi ô tìm kiếm rỗng
   it('falls back to substring keyword matching for non-semantic queries and returns all for empty query', () => {
     const keywordResults = filterDishesBySemanticIntent(SAMPLE_MENU, 'tàu xì', null, 'Tất cả');
     expect(keywordResults).toHaveLength(1);
